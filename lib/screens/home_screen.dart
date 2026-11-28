@@ -1,21 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/pet_service.dart';
 import '../models/pet.dart';
 import '../models/adoption_request.dart';
+import '../providers/matchmaker_provider.dart';
 import '../routes.dart';
 import '../widgets/pet_card.dart';
 import '../widgets/category_chips.dart';
+import '../services/firebase_service.dart';
+import 'auth_screen.dart';
 
-class HomeScreen extends StatefulWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
-  List<Pet> pets = [];
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  final TextEditingController _searchController = TextEditingController();
   final Set<String> favouriteIds = {};
   final Map<String, AdoptionRequest> applications = {};
 
@@ -29,14 +33,21 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadPets();
   }
 
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadPets() async {
     try {
       final result = await fetchPets();
 
       if (!mounted) return;
 
+      ref.read(petListProvider.notifier).setPets(result);
+
       setState(() {
-        pets = result;
         isLoading = false;
         hasError = false;
       });
@@ -50,20 +61,17 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  List<Pet> get filteredPets {
+  List<ScoredPet> _filterByCategory(List<ScoredPet> items) {
     if (selectedCategory == 'Dogs') {
-      return pets.where((pet) => pet.type == 'Dog').toList();
+      return items.where((item) => item.pet.type == 'Dog').toList();
     }
-
     if (selectedCategory == 'Cats') {
-      return pets.where((pet) => pet.type == 'Cat').toList();
+      return items.where((item) => item.pet.type == 'Cat').toList();
     }
-
     if (selectedCategory == 'Birds') {
-      return pets.where((pet) => pet.type == 'Bird').toList();
+      return items.where((item) => item.pet.type == 'Bird').toList();
     }
-
-    return pets;
+    return items;
   }
 
   Future<void> _openPet(Pet pet) async {
@@ -73,12 +81,15 @@ class _HomeScreenState extends State<HomeScreen> {
       arguments: pet,
     );
 
-    if (!context.mounted) return;
+    if (!mounted) return;
 
     if (request != null) {
+      ref
+          .read(petListProvider.notifier)
+          .markAdopted(request.petId, request.fullName);
+
       setState(() {
         applications[request.petId] = request;
-        pet.adoptedBy = request.fullName;
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -105,14 +116,13 @@ class _HomeScreenState extends State<HomeScreen> {
       AppRoutes.applications,
       arguments: applications.values.toList(),
     );
-
-    if (!context.mounted) return;
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final searchFilter = ref.watch(searchFilterProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -123,6 +133,34 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         actions: [
+          IconButton(
+            tooltip: FirebaseService().currentUser == null
+                ? 'Sign In'
+                : 'Sign Out',
+            icon: Icon(
+              FirebaseService().currentUser == null
+                  ? Icons.login
+                  : Icons.logout,
+            ),
+            onPressed: () async {
+              final service = FirebaseService();
+              if (service.currentUser == null) {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const AuthScreen()),
+                );
+                if (mounted) setState(() {});
+              } else {
+                await service.signOut();
+                if (mounted) {
+                  setState(() {});
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(const SnackBar(content: Text('Signed out')));
+                }
+              }
+            },
+          ),
           IconButton(
             onPressed: _openApplications,
             tooltip: 'My applications',
@@ -135,12 +173,45 @@ class _HomeScreenState extends State<HomeScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: Text(
               'Find your new best friend',
               style: theme.textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.bold,
                 color: colors.onSurface,
+              ),
+            ),
+          ),
+          // Real-time Search Bar
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: TextField(
+              controller: _searchController,
+              onChanged: (value) {
+                ref.read(searchFilterProvider.notifier).setQuery(value);
+              },
+              decoration: InputDecoration(
+                hintText: 'Search by pet name or breed...',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: searchFilter.query.isNotEmpty
+                    ? IconButton(
+                        tooltip: 'Clear search',
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          _searchController.clear();
+                          ref.read(searchFilterProvider.notifier).clearSearch();
+                        },
+                      )
+                    : null,
+                isDense: true,
+                filled: true,
+                fillColor: colors.surfaceContainerHighest.withValues(
+                  alpha: 0.4,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
               ),
             ),
           ),
@@ -152,8 +223,81 @@ class _HomeScreenState extends State<HomeScreen> {
               });
             },
           ),
+          const SizedBox(height: 6),
+          _buildFilterAndMatchBar(theme),
           const SizedBox(height: 8),
           Expanded(child: _buildPetList(colors)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilterAndMatchBar(ThemeData theme) {
+    final prefs = ref.watch(matchPreferencesProvider);
+    final matchNotifier = ref.read(matchPreferencesProvider.notifier);
+    final searchFilter = ref.watch(searchFilterProvider);
+    final filterNotifier = ref.read(searchFilterProvider.notifier);
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          FilterChip(
+            label: const Text('Available Only'),
+            selected: searchFilter.availableOnly,
+            onSelected: (_) => filterNotifier.toggleAvailableOnly(),
+          ),
+          const SizedBox(width: 6),
+          FilterChip(
+            label: const Text('Vaccinated'),
+            selected: searchFilter.vaccinatedOnly,
+            onSelected: (_) => filterNotifier.toggleVaccinatedOnly(),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            'Match me:',
+            style: theme.textTheme.labelLarge?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilterChip(
+            label: const Text('Apartment'),
+            selected: prefs.livingSpace == 'Apartment',
+            onSelected: (_) => matchNotifier.toggleLivingSpace('Apartment'),
+          ),
+          const SizedBox(width: 6),
+          FilterChip(
+            label: const Text('House'),
+            selected: prefs.livingSpace == 'House',
+            onSelected: (_) => matchNotifier.toggleLivingSpace('House'),
+          ),
+          const SizedBox(width: 6),
+          FilterChip(
+            label: const Text('Chill'),
+            selected: prefs.activityLevel == 'Chill',
+            onSelected: (_) => matchNotifier.toggleActivityLevel('Chill'),
+          ),
+          const SizedBox(width: 6),
+          FilterChip(
+            label: const Text('Active'),
+            selected: prefs.activityLevel == 'Active',
+            onSelected: (_) => matchNotifier.toggleActivityLevel('Active'),
+          ),
+          const SizedBox(width: 6),
+          FilterChip(
+            label: const Text('First-Time Owner'),
+            selected: prefs.isFirstTimeOwner,
+            onSelected: (_) => matchNotifier.toggleFirstTimeOwner(),
+          ),
+          if (prefs.isActive) ...[
+            const SizedBox(width: 6),
+            ActionChip(
+              label: const Text('Reset Match'),
+              onPressed: matchNotifier.clear,
+            ),
+          ],
         ],
       ),
     );
@@ -186,23 +330,26 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
-    final visiblePets = filteredPets;
+    final scoredPets = ref.watch(matchedPetsProvider);
+    final visiblePets = _filterByCategory(scoredPets);
 
     if (visiblePets.isEmpty) {
-      return const Center(child: Text('No pets found.'));
+      return const Center(child: Text('No pets match your filters.'));
     }
 
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: 16),
       itemCount: visiblePets.length,
       itemBuilder: (context, index) {
-        final pet = visiblePets[index];
+        final item = visiblePets[index];
 
         return PetCard(
-          pet: pet,
-          isFavourite: favouriteIds.contains(pet.id),
-          onFavouriteTap: () => _toggleFavourite(pet),
-          onTap: () => _openPet(pet),
+          key: ValueKey(item.pet.id),
+          pet: item.pet,
+          matchScore: item.score,
+          isFavourite: favouriteIds.contains(item.pet.id),
+          onFavouriteTap: () => _toggleFavourite(item.pet),
+          onTap: () => _openPet(item.pet),
         );
       },
     );

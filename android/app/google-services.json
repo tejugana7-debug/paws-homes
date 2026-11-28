@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1020173199285",
+    "project_id": "paws-and-homes-36f42",
+    "storage_bucket": "paws-and-homes-36f42.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1020173199285:android:2328bf6b78895516bd1bfc",
+        "android_client_info": {
+          "package_name": "com.example.flutter_project"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDEP63REaesixlx3ShlXt_gZNvXdyPdwZ8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

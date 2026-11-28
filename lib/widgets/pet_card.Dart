@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import '../models/pet.dart';
 
@@ -9,12 +8,14 @@ class PetCard extends StatelessWidget {
     required this.isFavourite,
     required this.onFavouriteTap,
     required this.onTap,
+    this.matchScore,
   });
 
   final Pet pet;
   final bool isFavourite;
   final VoidCallback onFavouriteTap;
   final VoidCallback onTap;
+  final int? matchScore;
 
   @override
   Widget build(BuildContext context) {
@@ -24,10 +25,7 @@ class PetCard extends StatelessWidget {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () {
-        debugPrint('PET CARD TAPPED');
-        onTap?.call();
-      },
+        onTap: onTap,
         child: Row(
           children: [
             SizedBox(
@@ -93,6 +91,12 @@ class PetCard extends StatelessWidget {
                       spacing: 6,
                       runSpacing: 4,
                       children: [
+                        if (matchScore != null && !pet.isAdopted)
+                          _PetBadge(
+                            label: '$matchScore% MATCH',
+                            color: colors.primaryContainer,
+                            textColor: colors.onPrimaryContainer,
+                          ),
                         if (pet.isNew && !pet.isAdopted)
                           _PetBadge(
                             label: 'NEW',
@@ -117,8 +121,7 @@ class PetCard extends StatelessWidget {
     );
   }
 }
-
-class _PetBadge extends StatelessWidget {
+  class _PetBadge extends StatelessWidget {
   const _PetBadge({
     required this.label,
     required this.color,
@@ -150,3 +153,4 @@ class _PetBadge extends StatelessWidget {
     );
   }
 }
+
