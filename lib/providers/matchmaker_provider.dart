@@ -34,6 +34,10 @@ class PetListNotifier extends Notifier<List<Pet>> {
     state = [...pets];
   }
 
+  void addPet(Pet pet) {
+    state = [pet, ...state];
+  }
+
   void markAdopted(String petId, String adopterName) {
     for (final pet in state) {
       if (pet.id == petId) {

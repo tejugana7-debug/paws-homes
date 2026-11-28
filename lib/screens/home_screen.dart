@@ -6,9 +6,10 @@ import '../models/pet.dart';
 import '../models/adoption_request.dart';
 import '../providers/matchmaker_provider.dart';
 import '../routes.dart';
+import '../services/firebase_service.dart';
 import '../widgets/pet_card.dart';
 import '../widgets/category_chips.dart';
-import '../services/firebase_service.dart';
+import 'add_pet_screen.dart';
 import 'auth_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -92,6 +93,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         applications[request.petId] = request;
       });
 
+      await FirebaseService().saveAdoptionApplication(request);
+
+      if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('${request.petName} adoption application submitted!'),
@@ -123,6 +128,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final searchFilter = ref.watch(searchFilterProvider);
+    final isSignedIn = FirebaseService().currentUser != null;
 
     return Scaffold(
       appBar: AppBar(
@@ -134,14 +140,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: FirebaseService().currentUser == null
-                ? 'Sign In'
-                : 'Sign Out',
-            icon: Icon(
-              FirebaseService().currentUser == null
-                  ? Icons.login
-                  : Icons.logout,
-            ),
+            tooltip: isSignedIn ? 'Sign Out' : 'Sign In',
+            icon: Icon(isSignedIn ? Icons.logout : Icons.login),
             onPressed: () async {
               final service = FirebaseService();
               if (service.currentUser == null) {
@@ -182,7 +182,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
           ),
-          // Real-time Search Bar
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
             child: TextField(
@@ -191,7 +190,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ref.read(searchFilterProvider.notifier).setQuery(value);
               },
               decoration: InputDecoration(
-                hintText: 'Search by pet name or breed...',
+                hintText: 'Search by animal (dog, cat, bird) or breed...',
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: searchFilter.query.isNotEmpty
                     ? IconButton(
@@ -228,6 +227,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           const SizedBox(height: 8),
           Expanded(child: _buildPetList(colors)),
         ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const AddPetScreen()),
+          );
+        },
+        icon: const Icon(Icons.add),
+        label: const Text('List a Pet'),
       ),
     );
   }
@@ -338,7 +347,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: 80),
       itemCount: visiblePets.length,
       itemBuilder: (context, index) {
         final item = visiblePets[index];

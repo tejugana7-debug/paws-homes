@@ -31,20 +31,35 @@ class PetCard extends StatelessWidget {
             SizedBox(
               width: 115,
               height: 125,
-              child: Image.asset(
-                pet.imagePath,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return Container(
-                    color: colors.surfaceContainerHighest,
-                    child: Icon(
-                      Icons.pets,
-                      size: 40,
-                      color: colors.primary,
+              child: pet.imagePath.startsWith('http')
+                  ? Image.network(
+                      pet.imagePath,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Container(
+                          color: colors.surfaceContainerHighest,
+                          child: Icon(
+                            Icons.pets,
+                            size: 40,
+                            color: colors.primary,
+                          ),
+                        );
+                      },
+                    )
+                  : Image.asset(
+                      pet.imagePath,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Container(
+                          color: colors.surfaceContainerHighest,
+                          child: Icon(
+                            Icons.pets,
+                            size: 40,
+                            color: colors.primary,
+                          ),
+                        );
+                      },
                     ),
-                  );
-                },
-              ),
             ),
             Expanded(
               child: Padding(
@@ -121,7 +136,8 @@ class PetCard extends StatelessWidget {
     );
   }
 }
-  class _PetBadge extends StatelessWidget {
+
+class _PetBadge extends StatelessWidget {
   const _PetBadge({
     required this.label,
     required this.color,
@@ -153,4 +169,3 @@ class PetCard extends StatelessWidget {
     );
   }
 }
-

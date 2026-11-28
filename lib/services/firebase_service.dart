@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../models/adoption_request.dart';
+import '../models/pet.dart';
 
 class FirebaseService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -58,6 +59,24 @@ class FirebaseService {
       'reason': request.reason,
       'status': 'Pending',
       'submittedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> saveListedPet(Pet pet) async {
+    await _db.collection('pets').doc(pet.id).set({
+      'id': pet.id,
+      'name': pet.name,
+      'type': pet.type,
+      'breed': pet.breed,
+      'ageInYears': pet.ageInYears,
+      'gender': pet.gender,
+      'weightKg': pet.weightKg,
+      'imagePath': pet.imagePath,
+      'description': pet.description,
+      'isVaccinated': pet.isVaccinated,
+      'isNew': pet.isNew,
+      'listedBy': _auth.currentUser?.uid ?? 'guest',
+      'createdAt': FieldValue.serverTimestamp(),
     });
   }
 }
