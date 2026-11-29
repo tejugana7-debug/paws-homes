@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../models/adoption_request.dart';
 import '../models/pet.dart';
+import '../models/rescue_request.dart';
 
 class FirebaseService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -19,6 +20,7 @@ class FirebaseService {
     String livingSpace = 'Apartment',
     String activityLevel = 'Chill',
     bool isFirstTimeOwner = false,
+    String role = 'user', // 'user' or 'rescuer'
   }) async {
     final credential = await _auth.createUserWithEmailAndPassword(
       email: email.trim(),
@@ -36,6 +38,7 @@ class FirebaseService {
       'livingSpace': livingSpace,
       'activityLevel': activityLevel,
       'isFirstTimeOwner': isFirstTimeOwner,
+      'role': role,
       'createdAt': FieldValue.serverTimestamp(),
     });
 
@@ -62,6 +65,11 @@ class FirebaseService {
 
     final doc = await _db.collection('users').doc(uid).get();
     return doc.data();
+  }
+
+  Future<String> getUserRole() async {
+    final profile = await getUserProfile();
+    return (profile?['role'] as String?) ?? 'user';
   }
 
   Future<void> saveAdoptionApplication(AdoptionRequest request) async {
@@ -95,5 +103,27 @@ class FirebaseService {
       'listedBy': _auth.currentUser?.uid ?? 'guest',
       'createdAt': FieldValue.serverTimestamp(),
     });
+  }
+
+  Future<void> createRescueRequest(RescueRequest rescue) async {
+    await _db.collection('rescues').doc(rescue.id).set({
+      ...rescue.toMap(),
+      'reportedBy': _auth.currentUser?.uid ?? 'guest',
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> updateRescueRequest(RescueRequest rescue) async {
+    await _db.collection('rescues').doc(rescue.id).update(rescue.toMap());
+  }
+
+  Future<List<RescueRequest>> fetchRescueRequests() async {
+    final snapshot = await _db
+        .collection('rescues')
+        .orderBy('createdAt', descending: true)
+        .get();
+    return snapshot.docs
+        .map((doc) => RescueRequest.fromMap(doc.data()))
+        .toList();
   }
 }

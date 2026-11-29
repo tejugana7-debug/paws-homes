@@ -20,6 +20,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   String _livingSpace = 'Apartment';
   String _activityLevel = 'Chill';
+  String _role = 'user';
   bool _isFirstTimeOwner = false;
 
   bool _isLogin = true;
@@ -57,6 +58,7 @@ class _AuthScreenState extends State<AuthScreen> {
           livingSpace: _livingSpace,
           activityLevel: _activityLevel,
           isFirstTimeOwner: _isFirstTimeOwner,
+          role: _role,
         );
       }
 
@@ -103,10 +105,29 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                   const SizedBox(height: 16),
                   if (!_isLogin) ...[
+                    DropdownButtonFormField<String>(
+                      value: _role,
+                      decoration: const InputDecoration(
+                        labelText: 'Account Role',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'user',
+                          child: Text('Adopter / Citizen'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'rescuer',
+                          child: Text('Rescue Team / Shelter'),
+                        ),
+                      ],
+                      onChanged: (v) => setState(() => _role = v ?? 'user'),
+                    ),
+                    const SizedBox(height: 12),
                     TextFormField(
                       controller: _nameController,
                       decoration: const InputDecoration(
-                        labelText: 'Full Name',
+                        labelText: 'Full Name / Organization Name',
                         border: OutlineInputBorder(),
                       ),
                       validator: (v) => (v == null || v.trim().isEmpty)

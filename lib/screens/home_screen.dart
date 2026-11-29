@@ -11,6 +11,7 @@ import '../widgets/pet_card.dart';
 import '../widgets/category_chips.dart';
 import 'add_pet_screen.dart';
 import 'auth_screen.dart';
+import 'rescue_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -181,6 +182,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ).showSnackBar(const SnackBar(content: Text('Signed out')));
                 }
               }
+            },
+          ),
+          IconButton(
+            tooltip: 'Rescue & Recovery',
+            icon: const Icon(Icons.emergency_outlined),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const RescueScreen()),
+              );
             },
           ),
           IconButton(
