@@ -15,7 +15,12 @@ class _AuthScreenState extends State<AuthScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _cityController = TextEditingController();
+  final _phoneController = TextEditingController();
   final _firebaseService = FirebaseService();
+
+  String _livingSpace = 'Apartment';
+  String _activityLevel = 'Chill';
+  bool _isFirstTimeOwner = false;
 
   bool _isLogin = true;
   bool _isLoading = false;
@@ -27,6 +32,7 @@ class _AuthScreenState extends State<AuthScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     _cityController.dispose();
+    _phoneController.dispose();
     super.dispose();
   }
 
@@ -47,6 +53,10 @@ class _AuthScreenState extends State<AuthScreen> {
           email: _emailController.text,
           password: _passwordController.text,
           city: _cityController.text,
+          phone: _phoneController.text,
+          livingSpace: _livingSpace,
+          activityLevel: _activityLevel,
+          isFirstTimeOwner: _isFirstTimeOwner,
         );
       }
 
@@ -115,6 +125,59 @@ class _AuthScreenState extends State<AuthScreen> {
                           : null,
                     ),
                     const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _phoneController,
+                      keyboardType: TextInputType.phone,
+                      decoration: const InputDecoration(
+                        labelText: 'Phone Number',
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: (v) => (v == null || v.trim().isEmpty)
+                          ? 'Enter your phone number'
+                          : null,
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      value: _livingSpace,
+                      decoration: const InputDecoration(
+                        labelText: 'Living Space',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'Apartment',
+                          child: Text('Apartment'),
+                        ),
+                        DropdownMenuItem(value: 'House', child: Text('House')),
+                      ],
+                      onChanged: (v) =>
+                          setState(() => _livingSpace = v ?? 'Apartment'),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      value: _activityLevel,
+                      decoration: const InputDecoration(
+                        labelText: 'Activity Level',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: const [
+                        DropdownMenuItem(value: 'Chill', child: Text('Chill')),
+                        DropdownMenuItem(
+                          value: 'Active',
+                          child: Text('Active'),
+                        ),
+                      ],
+                      onChanged: (v) =>
+                          setState(() => _activityLevel = v ?? 'Chill'),
+                    ),
+                    const SizedBox(height: 8),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('First-Time Pet Owner'),
+                      value: _isFirstTimeOwner,
+                      onChanged: (v) => setState(() => _isFirstTimeOwner = v),
+                    ),
+                    const SizedBox(height: 8),
                   ],
                   TextFormField(
                     controller: _emailController,

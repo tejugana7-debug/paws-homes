@@ -145,10 +145,32 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             onPressed: () async {
               final service = FirebaseService();
               if (service.currentUser == null) {
-                await Navigator.push(
+                final loggedIn = await Navigator.push<bool>(
                   context,
                   MaterialPageRoute(builder: (_) => const AuthScreen()),
                 );
+                if (loggedIn == true) {
+                  final profile = await service.getUserProfile();
+                  if (profile != null && mounted) {
+                    final notifier = ref.read(
+                      matchPreferencesProvider.notifier,
+                    );
+                    notifier.clear();
+                    if (profile['livingSpace'] != null) {
+                      notifier.toggleLivingSpace(
+                        profile['livingSpace'] as String,
+                      );
+                    }
+                    if (profile['activityLevel'] != null) {
+                      notifier.toggleActivityLevel(
+                        profile['activityLevel'] as String,
+                      );
+                    }
+                    if (profile['isFirstTimeOwner'] == true) {
+                      notifier.toggleFirstTimeOwner();
+                    }
+                  }
+                }
                 if (mounted) setState(() {});
               } else {
                 await service.signOut();

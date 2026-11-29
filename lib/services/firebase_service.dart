@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../models/adoption_request.dart';
@@ -14,6 +15,10 @@ class FirebaseService {
     required String email,
     required String password,
     required String city,
+    String phone = '',
+    String livingSpace = 'Apartment',
+    String activityLevel = 'Chill',
+    bool isFirstTimeOwner = false,
   }) async {
     final credential = await _auth.createUserWithEmailAndPassword(
       email: email.trim(),
@@ -27,6 +32,10 @@ class FirebaseService {
       'name': name.trim(),
       'email': email.trim(),
       'city': city.trim(),
+      'phone': phone.trim(),
+      'livingSpace': livingSpace,
+      'activityLevel': activityLevel,
+      'isFirstTimeOwner': isFirstTimeOwner,
       'createdAt': FieldValue.serverTimestamp(),
     });
 
@@ -45,6 +54,14 @@ class FirebaseService {
 
   Future<void> signOut() async {
     await _auth.signOut();
+  }
+
+  Future<Map<String, dynamic>?> getUserProfile() async {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) return null;
+
+    final doc = await _db.collection('users').doc(uid).get();
+    return doc.data();
   }
 
   Future<void> saveAdoptionApplication(AdoptionRequest request) async {
