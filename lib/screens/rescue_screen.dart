@@ -1,7 +1,9 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../models/rescue_request.dart';
 import '../providers/rescue_provider.dart';
@@ -27,6 +29,7 @@ class _RescueScreenState extends ConsumerState<RescueScreen> {
   String _userRole = 'user';
   bool _isLoadingRole = true;
   bool _isSubmitting = false;
+  bool _isGettingLocation = false;
   Uint8List? _imageBytes;
   String? _fileName;
 
@@ -62,18 +65,158 @@ class _RescueScreenState extends ConsumerState<RescueScreen> {
     super.dispose();
   }
 
-  Future<void> _pickPhoto() async {
+  Future<void> _pickPhoto(ImageSource source) async {
+    if (source == ImageSource.camera) {
+      final status = await Permission.camera.request();
+      if (!status.isGranted) {
+        if (!mounted) return;
+        if (status.isPermanentlyDenied) {
+          showDialog<void>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('Camera Permission Required'),
+              content: const Text(
+                'Please enable camera access in app settings to take a photo.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    openAppSettings();
+                  },
+                  child: const Text('Open Settings'),
+                ),
+              ],
+            ),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Camera permission denied')),
+          );
+        }
+        return;
+      }
+    }
+
     final picked = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
+      source: source,
       maxWidth: 1024,
       imageQuality: 80,
     );
     if (picked == null) return;
     final bytes = await picked.readAsBytes();
+    if (!mounted) return;
     setState(() {
       _imageBytes = bytes;
       _fileName = picked.name;
     });
+  }
+
+  void _showPhotoSourceSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.camera_alt),
+              title: const Text('Take Photo'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _pickPhoto(ImageSource.camera);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: const Text('Choose from Gallery'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _pickPhoto(ImageSource.gallery);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _fetchCurrentLocation() async {
+    setState(() => _isGettingLocation = true);
+
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Please turn on Location/GPS on your device.'),
+          ),
+        );
+        return;
+      }
+
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+        if (permission == LocationPermission.denied) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Location permission denied.')),
+          );
+          return;
+        }
+      }
+
+      if (permission == LocationPermission.deniedForever) {
+        if (!mounted) return;
+        showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Location Permission Required'),
+            content: const Text(
+              'Please enable location access in app settings to auto-detect your rescue location.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  Geolocator.openAppSettings();
+                },
+                child: const Text('Open Settings'),
+              ),
+            ],
+          ),
+        );
+        return;
+      }
+
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _locationController.text =
+            'Lat: ${position.latitude.toStringAsFixed(5)}, Lng: ${position.longitude.toStringAsFixed(5)}';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not fetch location: $e')));
+    } finally {
+      if (mounted) setState(() => _isGettingLocation = false);
+    }
   }
 
   Future<void> _submitReport() async {
@@ -254,7 +397,7 @@ class _RescueScreenState extends ConsumerState<RescueScreen> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               GestureDetector(
-                                onTap: _pickPhoto,
+                                onTap: _showPhotoSourceSheet,
                                 child: Container(
                                   height: 160,
                                   decoration: BoxDecoration(
@@ -278,7 +421,7 @@ class _RescueScreenState extends ConsumerState<RescueScreen> {
                                             Icon(Icons.add_a_photo, size: 36),
                                             SizedBox(height: 8),
                                             Text(
-                                              'Upload photo of animal in need',
+                                              'Take or upload photo of animal in need',
                                             ),
                                           ],
                                         ),
@@ -345,9 +488,25 @@ class _RescueScreenState extends ConsumerState<RescueScreen> {
                               const SizedBox(height: 12),
                               TextFormField(
                                 controller: _locationController,
-                                decoration: const InputDecoration(
+                                decoration: InputDecoration(
                                   labelText: 'Exact Location / Landmark',
-                                  border: OutlineInputBorder(),
+                                  border: const OutlineInputBorder(),
+                                  suffixIcon: _isGettingLocation
+                                      ? const Padding(
+                                          padding: EdgeInsets.all(12),
+                                          child: SizedBox(
+                                            width: 20,
+                                            height: 20,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                            ),
+                                          ),
+                                        )
+                                      : IconButton(
+                                          icon: const Icon(Icons.my_location),
+                                          tooltip: 'Use current location',
+                                          onPressed: _fetchCurrentLocation,
+                                        ),
                                 ),
                                 validator: (v) =>
                                     (v == null || v.trim().isEmpty)

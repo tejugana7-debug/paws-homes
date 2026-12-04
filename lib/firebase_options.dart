@@ -46,6 +46,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: '1020173199285',
     projectId: 'paws-and-homes-36f42',
     authDomain: 'paws-and-homes-36f42.firebaseapp.com',
+    databaseURL: 'https://paws-and-homes-36f42-default-rtdb.asia-southeast1.firebasedatabase.app',
     storageBucket: 'paws-and-homes-36f42.firebasestorage.app',
     measurementId: 'G-MDMBV4T8HJ',
   );
@@ -55,9 +56,9 @@ class DefaultFirebaseOptions {
     appId: '1:1020173199285:android:2328bf6b78895516bd1bfc',
     messagingSenderId: '1020173199285',
     projectId: 'paws-and-homes-36f42',
+    databaseURL: 'https://paws-and-homes-36f42-default-rtdb.asia-southeast1.firebasedatabase.app',
     storageBucket: 'paws-and-homes-36f42.firebasestorage.app',
   );
-
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyClxawAQjegV8PRKGfCJAsknlBs_eOLagk',
     appId: '1:1020173199285:ios:add770ae761ebde9bd1bfc',

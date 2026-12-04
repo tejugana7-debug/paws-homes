@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../models/pet.dart';
 import '../providers/matchmaker_provider.dart';
@@ -41,10 +42,46 @@ class _AddPetScreenState extends ConsumerState<AddPetScreen> {
     super.dispose();
   }
 
-  Future<void> _pickImage() async {
+  Future<void> _pickImage(ImageSource source) async {
+    if (source == ImageSource.camera) {
+      final status = await Permission.camera.request();
+      if (!status.isGranted) {
+        if (!mounted) return;
+        if (status.isPermanentlyDenied) {
+          showDialog<void>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('Camera Permission Required'),
+              content: const Text(
+                'Please enable camera access in app settings to take a pet photo.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    openAppSettings();
+                  },
+                  child: const Text('Open Settings'),
+                ),
+              ],
+            ),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Camera permission denied')),
+          );
+        }
+        return;
+      }
+    }
+
     final picker = ImagePicker();
     final picked = await picker.pickImage(
-      source: ImageSource.gallery,
+      source: source,
       maxWidth: 1024,
       imageQuality: 80,
     );
@@ -52,10 +89,39 @@ class _AddPetScreenState extends ConsumerState<AddPetScreen> {
     if (picked == null) return;
 
     final bytes = await picked.readAsBytes();
+    if (!mounted) return;
     setState(() {
       _selectedImageBytes = bytes;
       _selectedFileName = picked.name;
     });
+  }
+
+  void _showImageSourceSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.camera_alt),
+              title: const Text('Take Photo'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _pickImage(ImageSource.camera);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: const Text('Choose from Gallery'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _pickImage(ImageSource.gallery);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _submitPet() async {
@@ -157,7 +223,7 @@ class _AddPetScreenState extends ConsumerState<AddPetScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   GestureDetector(
-                    onTap: _pickImage,
+                    onTap: _showImageSourceSheet,
                     child: Container(
                       height: 170,
                       decoration: BoxDecoration(
@@ -182,7 +248,7 @@ class _AddPetScreenState extends ConsumerState<AddPetScreen> {
                                   color: colors.primary,
                                 ),
                                 const SizedBox(height: 8),
-                                const Text('Tap to select a pet photo'),
+                                const Text('Tap to take or select a pet photo'),
                               ],
                             ),
                     ),
